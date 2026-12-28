@@ -1,4 +1,4 @@
-name: Build APK from ZIP
+name: Build FaceAttend v3.1 APK from ZIP
 
 on:
   push:
@@ -21,6 +21,27 @@ jobs:
           mkdir -p build_src
           unzip -q "$ZIP_FILE" -d build_src
 
+      - name: Download verified FaceNet-512 (or MobileFaceNet backup)
+        run: |
+          mkdir -p build_src/app/src/main/assets
+          curl -fSL "https://raw.githubusercontent.com/shubham0204/OnDevice-Face-Recognition-Android/main/app/src/main/assets/facenet_512.tflite" \
+            -o "build_src/app/src/main/assets/facenet_512.tflite" || true
+          if [ -f "build_src/app/src/main/assets/facenet_512.tflite" ] && [ $(wc -c < "build_src/app/src/main/assets/facenet_512.tflite") -lt 1000000 ]; then
+            rm -f "build_src/app/src/main/assets/facenet_512.tflite"
+          fi
+          if [ ! -f "build_src/app/src/main/assets/facenet_512.tflite" ]; then
+            curl -fSL "https://raw.githubusercontent.com/MCarlomagno/FaceRecognitionAuth/master/assets/mobilefacenet.tflite" \
+              -o "build_src/app/src/main/assets/mobilefacenet.tflite" || true
+            if [ -f "build_src/app/src/main/assets/mobilefacenet.tflite" ] && [ $(wc -c < "build_src/app/src/main/assets/mobilefacenet.tflite") -lt 1000000 ]; then
+              rm -f "build_src/app/src/main/assets/mobilefacenet.tflite"
+            fi
+          fi
+          ls -lh build_src/app/src/main/assets/
+          if [ ! -f "build_src/app/src/main/assets/facenet_512.tflite" ] && [ ! -f "build_src/app/src/main/assets/mobilefacenet.tflite" ]; then
+            echo "ERROR: No valid TFLite face model downloaded!"
+            exit 1
+          fi
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -39,6 +60,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FaceAttend-debug-apk
+          name: FaceAttend-v3.1-debug-apk
           path: build_src/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
